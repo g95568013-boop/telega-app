@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MacTracker VPN</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg-dark: #121417;
+            --bg-medium: #171a1f;
+            --bg-light: #232830;
+            --accent: #4f8cff;
+            --accent-hover: #3f79de;
+            --text-white: #e8eaed;
+            --text-gray: #9aa0a6;
+            --danger: #ff5c5c;
+            --success: #34c759;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-white);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: var(--bg-medium);
+            padding: 16px 20px;
+            text-align: center;
+            border-bottom: 1px solid var(--bg-light);
+        }
+        
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .header span {
+            color: var(--accent);
+        }
+        
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+        
+        .status-icon {
+            font-size: 80px;
+            margin-bottom: 16px;
+            transition: color 0.3s ease;
+        }
+        
+        .status-icon.connected {
+            color: var(--success);
+        }
+        
+        .status-icon.disconnected {
+            color: var(--text-gray);
+        }
+        
+        .status-text {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .ip-text {
+            font-size: 14px;
+            color: var(--text-gray);
+            font-family: 'Consolas', monospace;
+            margin-bottom: 24px;
+        }
+        
+        .connect-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 14px 48px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+            min-width: 200px;
+        }
+        
+        .connect-btn:hover {
+            background: var(--accent-hover);
+        }
+        
+        .connect-btn.connected {
+            background: var(--danger);
+        }
+        
+        .connect-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .timer {
+            font-size: 14px;
+            color: var(--text-gray);
+            font-family: 'Consolas', monospace;
+            margin-top: 16px;
+        }
+        
+        .servers-section {
+            background: var(--bg-medium);
+            padding: 16px 20px;
+            margin-top: auto;
+        }
+        
+        .servers-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .servers-header h3 {
+            font-size: 14px;
+            color: var(--text-gray);
+        }
+        
+        .add-key-btn {
+            background: var(--bg-light);
+            color: var(--text-white);
+            border: none;
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .server-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .server-item {
+            background: var(--bg-light);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: border-color 0.2s ease;
+        }
+        
+        .server-item.selected {
+            border-color: var(--accent);
+        }
+        
+        .server-item .name {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        
+        .server-item .address {
+            font-size: 12px;
+            color: var(--text-gray);
+            font-family: 'Consolas', monospace;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .server-item .delete-btn {
+            float: right;
+            color: var(--danger);
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+        }
+        
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal {
+            background: var(--bg-medium);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 400px;
+            padding: 24px;
+        }
+        
+        .modal h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+        }
+        
+        .modal textarea {
+            width: 100%;
+            height: 120px;
+            background: var(--bg-light);
+            border: none;
+            border-radius: 8px;
+            padding: 12px;
+            color: var(--text-white);
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            resize: none;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        
+        .modal-buttons button {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-light);
+            color: var(--text-white);
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .loading.active {
+            display: block;
+        }
+        
+        .spinner {
+            border: 3px solid var(--bg-light);
+            border-top: 3px solid var(--accent);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            background: rgba(255, 92, 92, 0.2);
+            color: var(--danger);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .error-message.active {
+            display: block;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-gray);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>MacTracker <span>VPN</span></h1>
+    </div>
+    
+    <div class="main-content">
+        <div class="status-icon disconnected" id="statusIcon">●</div>
+        <div class="status-text" id="statusText">Отключено</div>
+        <div class="ip-text" id="ipText">IP: -</div>
+        
+        <div class="error-message" id="errorMessage"></div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div>Подключение...</div>
+        </div>
+        
+        <button class="connect-btn" id="connectBtn" onclick="toggleConnection()">
+            Подключиться
+        </button>
+        
+        <div class="timer" id="timer">00:00:00</div>
+    </div>
+    
+    <div class="servers-section">
+        <div class="servers-header">
+            <h3>Серверы</h3>
+            <button class="add-key-btn" onclick="openAddModal()">+ Добавить ключ</button>
+        </div>
+        <div class="server-list" id="serverList">
+            <div class="empty-state">Добавьте сервер для подключения</div>
+        </div>
+    </div>
+    
+    <!-- Modal for adding key -->
+    <div class="modal-overlay" id="addModal">
+        <div class="modal">
+            <h2>Добавить ключ</h2>
+            <textarea id="keyInput" placeholder="Вставьте ключ здесь...&#10;Пример: vmess://... или vless://..."></textarea>
+            <div class="modal-buttons">
+                <button class="btn-secondary" onclick="closeAddModal()">Отмена</button>
+                <button class="btn-primary" onclick="addKey()">Добавить</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Initialize Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+        
+        // State
+        let isConnected = false;
+        let servers = [];
+        let selectedServer = null;
+        let startTime = null;
+        let timerInterval = null;
+        
+        // Load servers from localStorage
+        function loadServers() {
+            const saved = localStorage.getItem('maktraher_servers');
+            if (saved) {
+                servers = JSON.parse(saved);
+            }
+            renderServers();
+        }
+        
+        // Save servers to localStorage
+        function saveServers() {
+            localStorage.setItem('maktraher_servers', JSON.stringify(servers));
+        }
+        
+        // Parse server name from key
+        function getServerName(key) {
+            try {
+                if (key.startsWith('vmess://')) {
+                    const data = key.replace('vmess://', '');
+                    const decoded = atob(data);
+                    const config = JSON.parse(decoded);
+                    return config.ps || config.add || 'VMess сервер';
+                }
+                if (key.startsWith('vless://')) {
+                    return 'VLESS сервер';
+                }
+                if (key.startsWith('ss://')) {
+                    return 'Shadowsocks сервер';
+                }
+                if (key.startsWith('trojan://')) {
+                    return 'Trojan сервер';
+                }
+                return 'VPN сервер';
+            } catch (e) {
+                return 'Сервер';
+            }
+        }
+        
+        // Get server address
+        function getServerAddress(key) {
+            try {
+                if (key.startsWith('vmess://')) {
+                    const data = key.replace('vmess://', '');
+                    const decoded = atob(data);
+                    const config = JSON.parse(decoded);
+                    return config.add || '';
+                }
+                if (key.startsWith('vless://')) {
+                    const url = key.replace('vless://', '');
+                    const parts = url.split('@');
+                    if (parts.length >= 1) {
+                        return parts[1] ? parts[1].split(':')[0] : '';
+                    }
+                }
+                return key.substring(0, 30) + '...';
+            } catch (e) {
+                return key.substring(0, 30) + '...';
+            }
+        }
+        
+        // Render servers list
+        function renderServers() {
+            const list = document.getElementById('serverList');
+            
+            if (servers.length === 0) {
+                list.innerHTML = '<div class="empty-state">Добавьте сервер для подключения</div>';
+                return;
+            }
+            
+            list.innerHTML = servers.map((server, index) => `
+                <div class="server-item ${selectedServer === server ? 'selected' : ''}" 
+                     onclick="selectServer(${index})">
+                    <button class="delete-btn" onclick="event.stopPropagation(); deleteServer(${index})">×</button>
+                    <div class="name">${getServerName(server)}</div>
+                    <div class="address">${getServerAddress(server)}</div>
+                </div>
+            `).join('');
+        }
+        
+        // Select server
+        function selectServer(index) {
+            selectedServer = servers[index];
+            renderServers();
+        }
+        
+        // Delete server
+        function deleteServer(index) {
+            servers.splice(index, 1);
+            if (selectedServer === servers[index] || index === servers.length) {
+                selectedServer = servers[0] || null;
+            }
+            saveServers();
+            renderServers();
+            tg.HapticFeedback.notificationOccurred('success');
+        }
+        
+        // Open add modal
+        function openAddModal() {
+            document.getElementById('addModal').classList.add('active');
+            document.getElementById('keyInput').focus();
+        }
+        
+        // Close add modal
+        function closeAddModal() {
+            document.getElementById('addModal').classList.remove('active');
+            document.getElementById('keyInput').value = '';
+        }
+        
+        // Add key
+        function addKey() {
+            const key = document.getElementById('keyInput').value.trim();
+            
+            if (!key) {
+                showError('Введите ключ');
+                return;
+            }
+            
+            if (!key.startsWith('vmess://') && !key.startsWith('vless://') && 
+                !key.startsWith('ss://') && !key.startsWith('trojan://')) {
+                showError('Неверный формат ключа. Используйте vmess://, vless://, ss:// или trojan://');
+                return;
+            }
+            
+            servers.push(key);
+            selectedServer = key;
+            saveServers();
+            renderServers();
+            closeAddModal();
+            
+            tg.HapticFeedback.notificationOccurred('success');
+            tg.showAlert('Ключ добавлен!');
+        }
+        
+        // Show error
+        function showError(message) {
+            const el = document.getElementById('errorMessage');
+            el.textContent = message;
+            el.classList.add('active');
+            setTimeout(() => el.classList.remove('active'), 5000);
+        }
+        
+        // Toggle connection
+        async function toggleConnection() {
+            if (isConnected) {
+                disconnect();
+            } else {
+                connect();
+            }
+        }
+        
+        // Connect (simulation for Telegram - needs native app)
+        async function connect() {
+            if (!selectedServer) {
+                showError('Выберите сервер');
+                return;
+            }
+            
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('connectBtn').disabled = true;
+            hideError();
+            
+            // Simulate connection
+            // Note: Real VPN requires native app
+            setTimeout(() => {
+                isConnected = true;
+                startTime = Date.now();
+                
+                updateUI();
+                startTimer();
+                
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('connectBtn').disabled = false;
+                
+                tg.HapticFeedback.notificationOccurred('success');
+                tg.showAlert('Подключено! Для работы VPN установите приложение на устройство.');
+            }, 1500);
+        }
+        
+        // Disconnect
+        function disconnect() {
+            isConnected = false;
+            stopTimer();
+            updateUI();
+            tg.HapticFeedback.notificationOccurred('warning');
+        }
+        
+        // Update UI
+        function updateUI() {
+            const statusIcon = document.getElementById('statusIcon');
+            const statusText = document.getElementById('statusText');
+            const connectBtn = document.getElementById('connectBtn');
+            const ipText = document.getElementById('ipText');
+            
+            if (isConnected) {
+                statusIcon.className = 'status-icon connected';
+                statusText.textContent = 'Подключено';
+                connectBtn.textContent = 'Отключиться';
+                connectBtn.classList.add('connected');
+                ipText.textContent = 'IP: Защищено';
+            } else {
+                statusIcon.className = 'status-icon disconnected';
+                statusText.textContent = 'Отключено';
+                connectBtn.textContent = 'Подключиться';
+                connectBtn.classList.remove('connected');
+                ipText.textContent = 'IP: -';
+            }
+        }
+        
+        // Timer
+        function startTimer() {
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+        
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            document.getElementById('timer').textContent = '00:00:00';
+        }
+        
+        function updateTimer() {
+            if (!startTime) return;
+            
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const hours = Math.floor(elapsed / 3600).toString().padStart(2, '0');
+            const minutes = Math.floor((elapsed % 3600) / 60).toString().padStart(2, '0');
+            const seconds = (elapsed % 60).toString().padStart(2, '0');
+            
+            document.getElementById('timer').textContent = `${hours}:${minutes}:${seconds}`;
+        }
+        
+        function hideError() {
+            document.getElementById('errorMessage').classList.remove('active');
+        }
+        
+        // Initialize
+        loadServers();
+    </script>
+</body>
+</html>
